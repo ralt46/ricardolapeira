@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTForm Editor</title>
+    <!-- Same Umami analytics as the rest of the website -->
+    <script async src="https://website-iota-one-14.vercel.app/script.js" data-website-id="97c9b19e-2c4e-460a-bb0a-f41c3a9643f4"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+    <style>
+        :root { --paper: #F6F4EB; --ink: #000; --light: #91C8E4; --mid: #749BC2; --dark: #4682A9; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Jost", sans-serif; font-weight: 300; line-height: 1.5;
+            max-width: 900px; margin: 0 auto; padding: 48px 20px;
+            background: var(--paper); color: var(--ink);
+        }
+        h1 { font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 500; margin-bottom: 24px; }
+        .step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 16px 0; }
+        .step + .step { border-top: 2px solid var(--ink); }
+        h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 500; min-width: 270px; }
+        h2 b { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--light); font-size: 15px; font-weight: 600; }
+        .hint { font-size: 15px; }
+        button, .step select { font-family: inherit; font-size: 15px; padding: 7px 16px; border-radius: 20px; border: 2px solid var(--ink); background: white; color: var(--ink); }
+        button { cursor: pointer; font-weight: 500; transition: background 0.2s; }
+        button:hover { background: var(--light); }
+        #copy { background: var(--light); border-color: var(--light); }
+        #copy:hover { background: var(--mid); border-color: var(--mid); }
+        button:focus-visible, select:focus-visible { outline: 2px solid var(--dark); outline-offset: 2px; }
+        .editor { display: flex; gap: 0; margin-bottom: 8px; }
+        textarea, #output {
+            height: 420px; padding: 16px; border: 2px solid var(--ink); border-radius: 20px; background: white;
+            font: 300 17px/26px "Jost", sans-serif; color: var(--ink); overflow-wrap: break-word;
+        }
+        textarea { flex: 1; min-width: 0; resize: none; }
+        textarea:focus { outline: none; box-shadow: 10px -5px var(--light); }
+        #output { overflow: auto; white-space: pre-wrap; margin-bottom: 8px; font: 14px/22px 'Courier New', monospace; }
+        [hidden] { display: none !important; }
+        #gutter { position: relative; width: 108px; height: 420px; overflow: hidden; }
+        .row { position: absolute; left: 0; height: 26px; display: flex; align-items: center; }
+        .row select { width: 98px; height: 24px; font: 13px "Jost", sans-serif; border: 1px solid var(--ink); border-radius: 12px; background: white; padding-left: 4px; }
+        .row select.unset { border: 1px dashed #c77700; background: #fff4e0; color: #8a5200; }
+        #mirror {
+            position: absolute; top: 0; left: -9999px; visibility: hidden;
+            padding: 16px; font: 300 17px/26px "Jost", sans-serif;
+            white-space: pre-wrap; overflow-wrap: break-word;
+        }
+        #popup { position: absolute; z-index: 10; display: flex; flex-wrap: wrap; gap: 4px; max-width: 280px; padding: 8px; background: var(--ink); border-radius: 20px; }
+        #popup button { padding: 4px 10px; font-size: 13px; border: 0; }
+        #apply-unset, #apply-unset:hover {
+            width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 18px; flex-shrink: 0;
+            border: 1px dashed #c77700; background: #fff4e0; color: #8a5200;
+        }
+        /* One rectangle holding both buttons, so "–" reads as a subset of ALL */
+        .bulk-group { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 0; border-radius: 20px; background: var(--dark); }
+        #apply-all { align-self: stretch; margin: -3px 0; min-width: 64px; min-height: 40px; border: 0; border-radius: 20px 0 0 20px; background: transparent; color: white; }
+        #apply-all:hover { background: rgba(0, 0, 0, 0.25); }
+        /* Green when a format is added, red when it is removed */
+        .flash { --tint: rgba(46, 160, 67, 0.35); position: absolute; z-index: 5; pointer-events: none; animation: fade-in 0.8s ease-out forwards; }
+        .flash.removed { --tint: rgba(220, 53, 69, 0.35); animation-name: fade-out; }
+        @keyframes fade-in {
+            0% { background: white; }
+            45% { background: var(--tint); }
+            100% { background: transparent; }
+        }
+        @keyframes fade-out {
+            0% { background: var(--tint); }
+            100% { background: transparent; }
+        }
+        @media (prefers-reduced-motion: reduce) { .flash { display: none; } }
+        /* One colour per tag type; the background is a light tint of the same colour */
+        #output .tag { color: var(--colour, #555); background: color-mix(in srgb, var(--colour, #555) 12%, white); border-radius: 3px; font-weight: bold; }
+        [data-tag="p"] { --colour: #00695c; }
+        [data-tag="h2"] { --colour: #6a1b9a; }
+        [data-tag="h3"] { --colour: #ad1457; }
+        [data-tag="h4"] { --colour: #5d4037; }
+        [data-tag="blockquote"] { --colour: #37474f; }
+        [data-tag="ul"] { --colour: #827717; }
+        [data-tag="li"] { --colour: #33691e; }
+        [data-tag="strong"] { --colour: #c62828; }
+        [data-tag="b"] { --colour: #bf360c; }
+        [data-tag="em"] { --colour: #1565c0; }
+        [data-tag="i"] { --colour: #283593; }
+        [data-tag="code"] { --colour: #000000; }
+        [data-tag="mark"] { --colour: #8d6e00; }
+        [data-tag="span"] { --colour: #00838f; }
+        [data-tag="a"] { --colour: #c2007a; }
+        #popup .handle {
+            order: -1; width: 100%; text-align: center; color: #bbb; font-size: 12px; line-height: 14px;
+            cursor: grab; touch-action: none; user-select: none;
+        }
+        #popup .handle:active { cursor: grabbing; }
+        #popup button[aria-pressed="true"], #popup button[aria-pressed="true"]:hover { background: var(--colour); color: white; box-shadow: 0 0 0 2px white; }
+        #status { font-size: 15px; }
+        footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 48px; padding-top: 24px; border-top: 2px solid var(--ink); }
+        footer a { color: inherit; text-decoration: none; font-weight: 600; }
+        footer a:hover { background: var(--light); }
+    </style>
+</head>
+<body>
+    <h1>✍️ HTForm Editor</h1>
+
+    <main>
+        <div class="step">
+            <h2><b>1</b> Add text</h2>
+            <span class="hint">Each line break starts a new paragraph.</span>
+        </div>
+
+        <div class="editor" id="editor">
+            <div id="gutter"></div>
+            <textarea id="input" aria-label="Your text" placeholder="Paste or type your blog post here..."></textarea>
+        </div>
+        <div id="output" hidden></div>
+
+        <div class="step">
+            <h2><b>2</b> Choose paragraph format individually, or multiple at once.</h2>
+            <select id="bulk" aria-label="Element to apply to several paragraphs"></select>
+            <span class="bulk-group">
+                <button id="apply-all" title="Format every paragraph">ALL</button>
+                <button id="apply-unset" aria-label="Format only the paragraphs still on a dash" title="Format only the “–” paragraphs">–</button>
+            </span>
+        </div>
+        <div class="step">
+            <h2><b>3</b> Format specific words</h2>
+            <span class="hint">Highlight them in your text.</span>
+        </div>
+        <div class="step">
+            <h2><b>4</b> Copy your formatted HTML</h2>
+            <button id="copy">Copy HTML</button>
+            <button id="preview" aria-pressed="false">Preview HTML</button>
+            <button id="clear">Clear all</button>
+            <span id="status" role="status"></span>
+        </div>
+    </main>
+
+    <footer>
+        <a href="../main/resources.html">&larr; Back to Resources</a>
+        <a href="../main/index.html">Leave the editor and visit my website</a>
+    </footer>
+
+    <div id="mirror" aria-hidden="true"></div>
+    <div id="popup" hidden></div>
+
+    <script>
+        // Elements for a whole paragraph
+        const BLOCKS = ['p', 'h2', 'h3', 'h4', 'blockquote', 'li', 'i', 'em', 'strong'];
+        // These sit inside a <p>, so the HTML stays valid
+        const WRAPPED_IN_P = ['i', 'em', 'strong'];
+        // Elements for highlighted words: [button label, opening tag, closing tag]
+        const INLINE = [
+            ['<strong>', '<strong>', '</strong>'],
+            ['<em>', '<em>', '</em>'],
+            ['<i>', '<i>', '</i>'],
+            ['<b>', '<b>', '</b>'],
+            ['<code>', '<code>', '</code>'],
+            ['<mark>', '<mark>', '</mark>'],
+            ['<span class="highlight">', '<span class="highlight">', '</span>'],
+            ['<a href>', '<a href="">', '</a>']
+        ];
+
+        const $ = id => document.getElementById(id);
+        const input = $('input'), output = $('output'), editor = $('editor'), gutter = $('gutter'), mirror = $('mirror'), popup = $('popup');
+
+        let paragraphs = [];   // { text, start, custom, tag }
+        let html = '';
+        let lastValue = '';
+        let selected = null;
+        let pinned = false;    // true while the pop-up should stay where it is   // position of the highlighted words in the input
+
+        function splitText(value) {
+            const found = [];
+            let from = 0;
+            const add = to => {
+                const raw = value.slice(from, to);
+                const text = raw.trim();
+                if (text) found.push({ text, start: from + raw.indexOf(text), tag: '' });
+            };
+            for (const gap of value.matchAll(/\n/g)) {
+                add(gap.index);
+                from = gap.index + gap[0].length;
+            }
+            add(value.length);
+            return found;
+        }
+
+        // Keep each paragraph's choice with its own text while the input is edited
+        function update() {
+            const before = lastValue, after = input.value;
+            const old = paragraphs;
+            const next = splitText(after);
+            lastValue = after;
+
+            // Find the part of the text that changed
+            const max = Math.min(before.length, after.length);
+            let head = 0, tail = 0;
+            while (head < max && before[head] === after[head]) head++;
+            while (tail < max - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+            const changedEnd = before.length - tail;
+
+            old.forEach((o, i) => {
+                if (!o.tag) return;
+                // Follow the paragraph's last character to its new position
+                const last = o.start + o.text.length - 1;
+                let position = null;
+                if (last < head) position = last;
+                else if (last >= changedEnd) position = last + after.length - before.length;
+                else if (o.start < head) position = head - 1;
+                else {
+                    const found = after.slice(head, after.length - tail).indexOf(o.text);
+                    if (found >= 0) position = head + found + o.text.length - 1;
+                }
+                const match = position === null
+                    ? (old.length === next.length ? next[i] : null)
+                    : next.find(n => position >= n.start && position < n.start + n.text.length);
+                if (match) match.tag = o.tag;
+            });
+
+            paragraphs = next;
+            if (!pinned) popup.hidden = true;
+            renderGutter();
+            renderOutput();
+        }
+
+        // One dropdown per paragraph, placed level with its first line
+        function renderGutter() {
+            // A hidden copy of the input shows where each paragraph starts
+            mirror.style.width = input.clientWidth + 'px';
+            const parts = [], marks = [];
+            let from = 0;
+            paragraphs.forEach(p => {
+                const mark = document.createElement('span');
+                parts.push(input.value.slice(from, p.start), mark);
+                marks.push(mark);
+                from = p.start;
+            });
+            mirror.replaceChildren(...parts, input.value.slice(from));
+
+            gutter.replaceChildren(...paragraphs.map((p, i) => {
+                const row = document.createElement('div');
+                const select = document.createElement('select');
+                row.className = 'row';
+                row.dataset.top = marks[i].offsetTop + input.clientTop;
+                select.setAttribute('aria-label', 'Element for paragraph ' + (i + 1));
+                select.add(new Option('–', ''));
+                BLOCKS.forEach(t => select.add(new Option('<' + t + '>', t)));
+                select.value = p.tag;
+                select.title = p.tag ? '' : 'No element yet: choose one';
+                select.className = p.tag ? '' : 'unset';
+                select.onchange = () => {
+                    p.tag = select.value;
+                    renderGutter();
+                    renderOutput();
+                };
+                row.append(select);
+                return row;
+            }));
+            syncGutter();
+        }
+
+        function syncGutter() {
+            for (const row of gutter.children) row.style.top = row.dataset.top - input.scrollTop + 'px';
+        }
+
+        function renderOutput() {
+            const parts = [];
+            paragraphs.forEach((p, i) => {
+                const inP = WRAPPED_IN_P.includes(p.tag);
+                let open = !p.tag ? '' : inP ? `<p><${p.tag}>` : `<${p.tag}>`;
+                let close = !p.tag ? '' : inP ? `</${p.tag}></p>` : `</${p.tag}>`;
+                // Neighbouring list items share one <ul>
+                if (p.tag === 'li') {
+                    open = (paragraphs[i - 1]?.tag === 'li' ? '  ' : '<ul>\n  ') + open;
+                    if (paragraphs[i + 1]?.tag !== 'li') close += '\n</ul>';
+                }
+                const gap = i === 0 ? '' : (p.tag === 'li' && paragraphs[i - 1].tag === 'li' ? '\n' : '\n\n');
+                parts.push(gap + open, p.text, close);
+            });
+            html = parts.join('');
+            // Colour the tags in the preview; the copied HTML stays plain text
+            output.replaceChildren(...html.split(/(<\/?[a-z][^<>]*>)/i).map((part, i) => {
+                if (i % 2 === 0) return part;
+                const tag = document.createElement('span');
+                tag.className = 'tag';
+                tag.textContent = part;
+                tag.dataset.tag = part.match(/[a-z][a-z0-9]*/i)[0].toLowerCase();
+                return tag;
+            }));
+        }
+
+        // Highlighting words in the text
+        function showPopup() {
+            const stay = pinned && !popup.hidden;
+            popup.hidden = true;
+            if (document.activeElement !== input) return;
+            let from = input.selectionStart, to = input.selectionEnd;
+            const value = input.value;
+            while (from < to && /\s/.test(value[from])) from++;
+            while (to > from && /\s/.test(value[to - 1])) to--;
+            // Words from one paragraph only
+            if (from === to || !paragraphs.some(p => from >= p.start && to <= p.start + p.text.length)) return;
+            // Never cut through the middle of an existing tag
+            for (const tag of value.matchAll(/<[^<>\n]*>/g)) {
+                const end = tag.index + tag[0].length;
+                if (from > tag.index && from < end) from = tag.index;
+                if (to > tag.index && to < end) to = end;
+            }
+            selected = { from, to };
+
+            // Show which formats are already on
+            INLINE.forEach(([, open, close], i) => {
+                popup.children[i].setAttribute('aria-pressed', Boolean(findActive(open, close)));
+            });
+            popup.hidden = false;
+            if (stay) return;
+
+            // The hidden copy tells us where the highlighted words are on screen
+            const mark = document.createElement('span');
+            mark.textContent = value.slice(from, to);
+            mirror.style.width = input.clientWidth + 'px';
+            mirror.replaceChildren(value.slice(0, from), mark);
+            const box = input.getBoundingClientRect();
+            const rects = mark.getClientRects(), last = rects[rects.length - 1];
+            const origin = mirror.getBoundingClientRect();
+            const x = box.left + input.clientLeft + last.right - origin.left;
+            const y = box.top + input.clientTop + last.bottom - origin.top - input.scrollTop;
+
+            const left = Math.min(x, document.documentElement.clientWidth - popup.offsetWidth - 8);
+            popup.style.left = Math.max(8, left) + window.scrollX + 'px';
+            popup.style.top = Math.min(y, box.bottom) + window.scrollY + 8 + 'px';
+        }
+
+        function flash(from, to, removed = false) {
+            const value = input.value;
+            const mark = document.createElement('span');
+            mark.textContent = value.slice(from, to);
+            mirror.style.width = input.clientWidth + 'px';
+            mirror.replaceChildren(value.slice(0, from), mark, value.slice(to));
+            const box = input.getBoundingClientRect(), origin = mirror.getBoundingClientRect();
+            for (const rect of mark.getClientRects()) {
+                const top = rect.top - origin.top - input.scrollTop;
+                if (top < 0 || top + rect.height > input.clientHeight) continue;
+                const cover = document.createElement('div');
+                cover.className = removed ? 'flash removed' : 'flash';
+                Object.assign(cover.style, {
+                    left: box.left + input.clientLeft + rect.left - origin.left + window.scrollX + 'px',
+                    top: box.top + input.clientTop + top + window.scrollY + 'px',
+                    width: rect.width + 'px',
+                    height: rect.height + 'px'
+                });
+                cover.onanimationend = () => cover.remove();
+                document.body.append(cover);
+            }
+        }
+
+        function isBalanced(text) {
+            const open = [];
+            for (const [, slash, name] of text.matchAll(/<(\/?)([a-z][a-z0-9]*)\b[^<>]*>/gi)) {
+                if (!slash) open.push(name);
+                else if (open.pop() !== name) return false;
+            }
+            return open.length === 0;
+        }
+
+        // The element of this kind that surrounds the highlighted words, if any
+        function findActive(openTag, closeTag) {
+            const value = input.value;
+            let { from, to } = selected;
+            // Look at the words only, ignoring tags at either end of the selection
+            let tag;
+            while ((tag = value.slice(from, to).match(/^<[^<>]*>/))) from += tag[0].length;
+            while ((tag = value.slice(from, to).match(/<[^<>]*>$/))) to -= tag[0].length;
+
+            const name = closeTag.slice(2, -1);
+            const open = [];
+            for (const m of value.matchAll(new RegExp(`<(/?)${name}\\b[^<>]*>`, 'g'))) {
+                if (!m[1]) { open.push(m); continue; }
+                const start = open.pop();
+                if (!start) continue;
+                const inner = start.index + start[0].length;
+                const sameKind = name !== 'span' || start[0] === openTag;
+                if (sameKind && inner <= from && to <= m.index) {
+                    return { start: start.index, inner, close: m.index, end: m.index + m[0].length,
+                             open: start[0], from, to };
+                }
+            }
+            return null;
+        }
+
+        // Writes into the input, so Ctrl/Cmd+Z can undo it
+        function replaceInInput(from, to, text) {
+            const top = input.scrollTop;
+            input.focus({ preventScroll: true });
+            input.setSelectionRange(from, to);
+            if (!document.execCommand('insertText', false, text)) {
+                input.setRangeText(text, from, to, 'end');
+                update();
+            }
+            input.scrollTop = top;
+            syncGutter();
+        }
+
+        function toggleFormat(label, open, close) {
+            const found = findActive(open, close);
+            if (found) return removeFormat(found, close);
+
+            const { from, to } = selected;
+            let words = input.value.slice(from, to);
+            if (!isBalanced(words)) return showStatus('Select the whole formatted part, then try again');
+            // Avoid doubling a format that is already on some of the words
+            const name = close.slice(2, -1);
+            if (name !== 'span') words = words.replace(new RegExp(`</?${name}\\b[^<>]*>`, 'g'), '');
+            if (label === '<a href>') {
+                const url = prompt('Link address:', 'https://');
+                if (!url) return;
+                open = `<a href="${url.replace(/"/g, '%22')}">`;
+            }
+            pinned = true;
+            replaceInInput(from, to, open + words + close);
+            const end = from + open.length + words.length;
+            input.setSelectionRange(from + open.length, end);
+            flash(from, from + open.length);
+            flash(end, end + close.length);
+        }
+
+        // Takes the format off the highlighted words only
+        function removeFormat(found, close) {
+            const value = input.value;
+            let before = value.slice(found.inner, found.from);
+            let words = value.slice(found.from, found.to);
+            let after = value.slice(found.to, found.close);
+            // If splitting would break another tag, take it off the whole element
+            if (![before, words, after].every(isBalanced)) {
+                words = before + words + after;
+                before = after = '';
+            }
+            // Spaces stay outside the tags
+            const wrap = text => text.replace(/^(\s*)(.*?)(\s*)$/s,
+                (_, lead, core, trail) => core ? lead + found.open + core + close + trail : text);
+            const start = found.start + wrap(before).length;
+            pinned = true;
+            replaceInInput(found.start, found.end, wrap(before) + words + wrap(after));
+            input.setSelectionRange(start, start + words.length);
+            flash(start, start + words.length, true);
+        }
+
+        INLINE.forEach(([label, open, close]) => {
+            const button = document.createElement('button');
+            button.textContent = label;
+            button.dataset.tag = close.slice(2, -1);
+            button.onclick = () => toggleFormat(label, open, close);
+            popup.append(button);
+        });
+        // Drag the pop-up by its top bar when it covers the text
+        const handle = document.createElement('div');
+        handle.className = 'handle';
+        handle.textContent = '⠿ drag';
+        popup.append(handle);
+        let grab = null;
+        handle.addEventListener('pointerdown', e => {
+            grab = { x: e.pageX - popup.offsetLeft, y: e.pageY - popup.offsetTop };
+            handle.setPointerCapture(e.pointerId);
+            pinned = true;
+        });
+        handle.addEventListener('pointermove', e => {
+            if (!grab) return;
+            const page = document.documentElement;
+            const clamp = (value, max) => Math.max(0, Math.min(value, max));
+            popup.style.left = clamp(e.pageX - grab.x, page.clientWidth - popup.offsetWidth) + 'px';
+            popup.style.top = clamp(e.pageY - grab.y, page.scrollHeight - popup.offsetHeight) + 'px';
+        });
+        handle.addEventListener('lostpointercapture', () => grab = null);
+
+        // Keep the words highlighted while a button is clicked
+        popup.addEventListener('pointerdown', e => e.preventDefault());
+
+        let statusTimer;
+        function showStatus(message) {
+            $('status').textContent = message;
+            clearTimeout(statusTimer);
+            statusTimer = setTimeout(() => $('status').textContent = '', 2500);
+        }
+
+        async function copyOutput() {
+            if (!html) return showStatus('Add some text first');
+            try {
+                await navigator.clipboard.writeText(html);
+            } catch {
+                const helper = document.createElement('textarea');
+                helper.value = html;
+                document.body.append(helper);
+                helper.select();
+                document.execCommand('copy');
+                helper.remove();
+            }
+            const unset = paragraphs.filter(p => !p.tag).length;
+            showStatus('✓ Copied' + (unset ? ` (${unset} still “–”)` : ''));
+        }
+
+        function showPreview(on) {
+            editor.hidden = on;
+            output.hidden = !on;
+            popup.hidden = true;
+            $('preview').textContent = on ? 'Back to text' : 'Preview HTML';
+            $('preview').setAttribute('aria-pressed', on);
+        }
+
+        BLOCKS.forEach(t => $('bulk').add(new Option('<' + t + '>', t)));
+        function applyBulk(unsetOnly) {
+            paragraphs.forEach(p => {
+                if (!unsetOnly || !p.tag) p.tag = $('bulk').value;
+            });
+            renderGutter();
+            renderOutput();
+        }
+        $('apply-all').onclick = () => applyBulk(false);
+        $('apply-unset').onclick = () => applyBulk(true);
+        $('copy').onclick = copyOutput;
+        $('preview').onclick = () => showPreview(editor.hidden === false);
+        $('clear').onclick = () => {
+            input.value = '';
+            paragraphs = [];
+            showPreview(false);
+            update();
+        };
+
+        let selectionTimer;
+        input.addEventListener('input', update);
+        input.addEventListener('scroll', () => {
+            if (!pinned) popup.hidden = true;
+            syncGutter();
+        });
+        // A new click, key press or scroll in the text lets the pop-up move again
+        ['pointerdown', 'keydown', 'wheel'].forEach(type => input.addEventListener(type, () => {
+            pinned = false;
+            popup.hidden = true;
+        }));
+        new ResizeObserver(renderGutter).observe(input);
+        document.fonts.ready.then(renderGutter);
+        document.addEventListener('selectionchange', () => {
+            clearTimeout(selectionTimer);
+            selectionTimer = setTimeout(showPopup, 250);
+        });
+        window.addEventListener('resize', () => popup.hidden = true);
+        // Ask before leaving if there is text that would be lost
+        window.addEventListener('beforeunload', e => {
+            if (input.value.trim()) e.preventDefault();
+        });
+        update();
+    </script>
+</body>
+</html>
