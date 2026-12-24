@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Briefly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #F6F4EB; --ink: #000; --light: #91C8E4; --mid: #749BC2; --dark: #4682A9; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font: 300 1.125rem/1.5 "Jost", sans-serif; max-width: 900px; margin: 0 auto; padding: 48px 20px; background: var(--paper); color: var(--ink); }
+  .mark { display: inline-block; padding: 2px 14px; border-radius: 20px; background: var(--light); font-weight: 600; }
+  h1 { font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 500; line-height: 1.15; margin: 12px 0 16px; }
+  h2 { font-size: 1.75rem; font-weight: 500; }
+  h3 { font-size: 1.15rem; font-style: italic; font-weight: 500; }
+  .field-hint, .intro-tip { font-size: 1rem; margin-bottom: 10px; }
+  .field, #import-panel, details { padding: 24px 0; border: 0; border-top: 2px solid var(--ink); min-width: 0; }
+  label, legend, summary { font-size: 1.3rem; font-weight: 500; }
+  label, legend { display: block; margin-bottom: 6px; }
+  /* A floated legend sits inside the fieldset, below its divider */
+  legend { float: left; width: 100%; }
+  legend + * { clear: both; }
+  label span, legend span { font-size: 0.95rem; font-weight: 300; }
+  summary { cursor: pointer; }
+  details > summary + * { margin-top: 10px; }
+  .block > summary span { display: block; margin-left: 1.2em; font-size: 0.95rem; font-weight: 300; }
+  .block > summary + * { border-top: 0; }
+  .start { margin-bottom: 16px; padding: 24px; border-radius: 25px; background: var(--light); }
+  .enough { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 16px; margin-bottom: 24px; font-style: italic; }
+  .start h2 { font-size: 1.15rem; font-style: italic; }
+  .start .field { border: 0; padding: 12px 0; }
+  .start textarea:focus { box-shadow: 10px -5px var(--mid); }
+  .start details { padding: 4px 0 0; border: 0; }
+  .start summary { font-size: 1rem; }
+  #nudge-text { margin: 12px 0; font-size: 1.25rem; font-style: italic; }
+  #nudge-next:hover { background: var(--mid); }
+  #upload { margin-bottom: 10px; }
+  #save-status { position: fixed; right: 16px; bottom: 16px; padding: 4px 14px; border: 2px solid var(--ink); border-radius: 20px; background: var(--paper); font-size: 0.85rem; }
+  #save-status:empty { display: none; }
+  #save-status.saved { background: #CDEBD0; border-color: #2E7D43; }
+  textarea { display: block; width: 100%; padding: 10px 18px; border: 2px solid var(--ink); border-radius: 20px; background: white; font: inherit; font-size: 1rem; color: var(--ink); resize: vertical; }
+  textarea:not(.grow-field) { min-height: 110px; }
+  .grow-field { resize: none; }
+  .grow-field::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  textarea:focus { outline: none; box-shadow: 10px -5px var(--light); }
+  button { font: 500 1rem "Jost", sans-serif; padding: 7px 18px; border: 2px solid var(--ink); border-radius: 20px; background: white; color: var(--ink); cursor: pointer; transition: background 0.2s; }
+  button:hover:not(:disabled) { background: var(--light); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--dark); outline-offset: 2px; }
+  .primary, #copy { background: var(--light); border-color: var(--light); }
+  .primary:hover, #copy:hover { background: var(--mid) !important; border-color: var(--mid); }
+  .chip-group, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  /* Touch screens keep :hover after a tap, which would look like a selection */
+  .chip:hover:not(:disabled) { background: white; }
+  @media (hover: hover) { .chip:hover:not(:disabled) { background: var(--light); } }
+  .chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover:not(:disabled) { background: var(--mid); }
+  .sub-block { margin-top: 16px; padding: 20px; border: 2px solid var(--ink); border-radius: 25px; }
+  .left-count { margin-left: 10px; font-size: 0.9rem; }
+  .list-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .row-number { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--light); font-size: 0.9rem; font-weight: 600; }
+  .list-input { flex: 1; min-width: 0; }
+  .priority-toggle, .remove-item { flex-shrink: 0; width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+  .priority-toggle[aria-pressed="true"], .priority-toggle[aria-pressed="true"]:hover:not(:disabled) { background: var(--mid); color: var(--ink); }
+  #brief-form > .primary { margin-right: 8px; }
+  #output { margin: 32px 0; }
+  pre { max-height: 420px; overflow: auto; margin: 12px 0; padding: 20px; border: 2px solid var(--ink); border-radius: 20px; background: white; font: 14px/22px "Courier New", monospace; white-space: pre-wrap; overflow-wrap: break-word; }
+  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 48px; padding-top: 24px; border-top: 2px solid var(--ink); }
+  footer a { color: inherit; text-decoration: none; font-weight: 600; }
+  footer a:hover { background: var(--light); }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="mark">Briefly</div>
+    <h1>What is this project, really?</h1>
+    <p class="intro-tip">Fill it in any order. ★ marks what matters most.</p>
+
+    <form id="brief-form" autocomplete="off">
+
+    <details id="import-panel">
+      <summary>Continuing a project?</summary>
+      <p class="field-hint">Add your last brief to keep its history. The other fields start fresh.</p>
+      <button type="button" id="upload">Upload .md file</button>
+      <textarea id="import-source" placeholder="Or paste it here" aria-label="Previous brief"></textarea>
+      <input type="file" id="import-file" accept=".md,.markdown,.txt" hidden>
+      <p class="status" id="import-status" role="status"></p>
+    </details>
+
+    <section class="start" aria-labelledby="start-title">
+      <h2 id="start-title">Start here</h2>
+    <div class="field">
+      <label for="name">Project name</label>
+      <textarea id="name" class="grow-field" rows="1" placeholder="Untitled Project" required></textarea>
+    </div>
+    <div class="field">
+      <label for="purpose">Purpose</label>
+      <p class="field-hint">Why this needs to exist. Rough is fine.</p>
+      <textarea id="purpose" placeholder="Why does this project need to exist? What is it trying to change, solve, or make possible?" required></textarea>
+    </div>
+      <details id="nudge">
+        <summary>Need a nudge?</summary>
+        <p id="nudge-text" aria-live="polite"></p>
+        <button type="button" id="nudge-next">New nudge</button>
+      </details>
+    </section>
+
+    <div class="enough" id="quick">
+      <p>That’s enough for a brief. Everything below is a bonus.</p>
+      <button type="button" class="primary" id="generate-quick">Generate brief</button>
+    </div>
+
+    <details class="block">
+      <summary>Shape it <span>Project type, core idea, tension</span></summary>
+    <fieldset class="field">
+      <legend>What kind of project is this? <span>(pick up to 2)</span></legend>
+      <div class="chip-group" id="type-chips">
+        <button type="button" class="chip" data-type="product" aria-pressed="false">Product or app</button>
+        <button type="button" class="chip" data-type="creative" aria-pressed="false">Creative work</button>
+        <button type="button" class="chip" data-type="business" aria-pressed="false">Business or strategy</button>
+        <button type="button" class="chip" data-type="research" aria-pressed="false">Research or exploration</button>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="core-idea">Core idea</label>
+      <p class="field-hint">Your Purpose in one sentence.</p>
+      <textarea id="core-idea" class="grow-field" rows="1" placeholder="e.g. A daily checklist that keeps freelancers on top of the business habits they keep forgetting"></textarea>
+    </div>
+
+    <div class="field">
+      <label for="tension">Tension or open question</label>
+      <p class="field-hint">The question or contradiction you keep coming back to.</p>
+      <textarea id="tension" class="grow-field" rows="1" placeholder="e.g. Freelancers want structure, but resent anything that feels like corporate productivity software"></textarea>
+    </div>
+
+    </details>
+
+    <details class="block">
+      <summary>Plan it <span>Goals and roadmap</span></summary>
+    <fieldset class="field">
+      <legend>Goals</legend>
+      <p class="field-hint">Concrete, checkable results.</p>
+      <div id="goals-list"></div>
+      <button type="button" class="secondary small" id="add-goal">Add</button>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>Roadmap sketch</legend>
+      <p class="field-hint">A rough first pass. Gaps are fine.</p>
+      <div class="card">
+        <div class="sub-block">
+          <h3>What you already have</h3>
+          <p class="field-hint">Notes, research, skills, contacts, past attempts.</p>
+          <div id="have-list"></div>
+          <button type="button" class="secondary small" id="add-have">Add</button>
+        </div>
+        <div class="sub-block">
+          <h3>Areas to improve or explore</h3>
+          <p class="field-hint">Weak spots and friction.</p>
+          <div id="improvements-list"></div>
+          <button type="button" class="secondary small" id="add-improvement">Add</button>
+        </div>
+        <div class="sub-block">
+          <h3>Resources you'll need</h3>
+          <p class="field-hint">What you don’t have yet.</p>
+          <div id="resources-list"></div>
+          <button type="button" class="secondary small" id="add-resource">Add</button>
+        </div>
+        <div class="sub-block">
+          <h3>Known unknowns</h3>
+          <p class="field-hint">Open questions and likely risks.</p>
+          <div id="unknowns-list"></div>
+          <button type="button" class="secondary small" id="add-unknown">Add</button>
+        </div>
+        <div class="sub-block">
+          <h3>Nice-to-haves</h3>
+          <p class="field-hint">Good, but not essential.</p>
+          <div id="nice-list"></div>
+          <button type="button" class="secondary small" id="add-nice">Add</button>
+        </div>
+      </div>
+    </fieldset>
+
+    </details>
+
+    <details class="block">
+      <summary>Land it <span>Outcomes, outputs, help needed, this iteration</span></summary>
+    <fieldset class="field">
+      <legend>Outcomes &amp; Outputs</legend>
+      
+      <div class="card">
+        <div class="sub-block">
+          <h3>Potential outcomes</h3>
+          <p class="field-hint">What changes if this works.</p>
+          <div id="outcomes-list"></div>
+          <button type="button" class="secondary small" id="add-outcome">Add</button>
+        </div>
+        <div class="sub-block">
+          <h3>Desired outputs</h3>
+          <p class="field-hint">What you’ll have made.</p>
+          <div id="outputs-list"></div>
+          <button type="button" class="secondary small" id="add-output">Add</button>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="field">
+      <label for="focus">What do you most want help with right now?</label>
+      <p class="field-hint">Whoever reads your brief, person or AI, sees this near the top.</p>
+      <textarea id="focus" class="grow-field" rows="1" placeholder="e.g. Honest feedback on pricing from someone who has freelanced"></textarea>
+    </div>
+
+    <div class="field">
+      <label for="iteration-note">This iteration, in one line</label>
+      <p class="field-hint">What changed, or where you’re starting from.</p>
+      <textarea id="iteration-note" class="grow-field" rows="1" placeholder="e.g. Pivoted from a subscription model to one-time purchase after price pushback in interviews"></textarea>
+    </div>
+
+    </details>
+
+    <button type="button" class="primary" id="generate">Generate brief</button>
+      <button type="button" class="secondary" id="clear">Clear form</button>
+    </form>
+
+    <div id="output" hidden>
+      <h2>Your brief so far</h2>
+      <pre id="markdown"></pre>
+      <div class="actions">
+        <button type="button" class="secondary" id="copy">Copy</button>
+        <button type="button" class="secondary" id="download">Download .md</button>
+        <span class="status" id="status" role="status"></span>
+      </div>
+    </div>
+    <p id="save-status" role="status"></p>
+  </main>
+
+  <footer class="wrap">
+    <a href="../main/resources.html">&larr; Back to Resources</a>
+    <a href="../main/index.html">Visit my website</a>
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'briefly-draft';
+    const form = document.getElementById('brief-form');
+    const nameInput = document.getElementById('name');
+    const purposeInput = document.getElementById('purpose');
+    const coreIdeaInput = document.getElementById('core-idea');
+    const tensionInput = document.getElementById('tension');
+    const focusInput = document.getElementById('focus');
+    const iterationNoteInput = document.getElementById('iteration-note');
+    const importSource = document.getElementById('import-source');
+    const importStatus = document.getElementById('import-status');
+    const nudge = document.getElementById('nudge');
+    const nudgeText = document.getElementById('nudge-text');
+    const fileInput = document.getElementById('import-file');
+    const saveStatus = document.getElementById('save-status');
+    const output = document.getElementById('output');
+    const markdownEl = document.getElementById('markdown');
+    const status = document.getElementById('status');
+    const chips = Array.from(document.querySelectorAll('.chip'));
+
+    let selectedTypes = [];
+
+    // Reads just the "## Evolution Log" section of a pasted brief and pulls
+    // out each entry's message text (its iteration number is discarded and
+    // recomputed later, so hand-edited numbering can't cause duplicates or
+    // gaps). Anything before the heading, or after it hits a new "## "
+    // section, is ignored. A line inside the section that doesn't match the
+    // expected bullet format is simply skipped rather than breaking the
+    // parse — whatever parsed cleanly is kept ("the last reliable iteration"),
+    // nothing is guessed.
+    function parseEvolutionLog(text) {
+      const lines = text.split('\n');
+      const headingIndex = lines.map(l => l.trim()).lastIndexOf('## Evolution Log');
+      if (headingIndex === -1) return [];
+
+      const entries = [];
+      for (let i = headingIndex + 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.startsWith('## ')) break;
+        const match = line.match(/^-\s*Iteration\s+\d+\s*\u2014\s*(.+)$/);
+        if (match) entries.push(match[1].trim());
+      }
+      return entries;
+    }
+
+    // History is read straight from the pasted text, so there is no extra
+    // step to forget.
+    function updateImportStatus() {
+      const count = parseEvolutionLog(importSource.value).length;
+      if (!importSource.value.trim()) importStatus.textContent = '';
+      else if (count) importStatus.textContent = `Found ${count} prior iteration${count === 1 ? '' : 's'}.`;
+      else importStatus.textContent = 'No history found in that text — this will be iteration 1.';
+    }
+
+    importSource.addEventListener('input', updateImportStatus);
+
+    document.getElementById('upload').addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      try {
+        importSource.value = await file.text();
+        updateImportStatus();
+        saveDraft();
+      } catch {
+        importStatus.textContent = 'Could not read that file. Paste its text instead.';
+      }
+      fileInput.value = ''; // lets the same file be picked again
+    });
+
+    // Sideways prompts that suit any project
+    const wildcards = [
+      'Explain it to someone outside your field.',
+      'What would you do with half the time?',
+      'Remove the part you like most. What is left?',
+      'What is the obvious move you keep avoiding?',
+      'Start at the end. What happened just before?',
+      'Who would hate this, and why?',
+      'What could you test this week?'
+    ];
+
+    const nudgeSets = {
+      other: [
+        'What problem or gap are you responding to?',
+        'Who is this for, and what changes for them?',
+        'If this works, what does "working" look like?'
+      ],
+      product: [
+        'Who is the user, and what are they doing instead of this today?',
+        'What\u2019s the smallest version that would prove this is worth building?',
+        'What would make you shelve this?'
+      ],
+      creative: [
+        'What feeling or idea should someone walk away with?',
+        'Why this medium, and not another one?',
+        'What existing work is this in conversation with \u2014 and how does it differ?'
+      ],
+      business: [
+        'What\u2019s the cost of doing nothing?',
+        'Who needs to be convinced, and what do they actually care about?',
+        'What constraint is really driving this \u2014 time, money, people, or risk?'
+      ],
+      research: [
+        'What do you currently believe that you\u2019re not sure is true?',
+        'What would change your mind or approach?',
+        'What\u2019s tempting to explore but out of scope?'
+      ]
+    };
+
+    let deck = [];
+    let drawn = '';
+
+    function drawNudge() {
+      if (!deck.length) {
+        const keys = selectedTypes.length ? selectedTypes : ['other'];
+        deck = [...keys.flatMap(k => nudgeSets[k]), ...wildcards]
+          .filter(q => q !== drawn)
+          .map(q => [Math.random(), q])
+          .sort((a, b) => a[0] - b[0])
+          .map(pair => pair[1]);
+      }
+      drawn = deck.pop();
+      nudgeText.textContent = drawn;
+    }
+
+    // A new project type means a new deck for the next draw. The question
+    // on screen stays put.
+    function resetNudges() {
+      deck = [];
+    }
+
+    nudge.addEventListener('toggle', () => {
+      if (nudge.open && !drawn) drawNudge();
+    });
+    document.getElementById('nudge-next').addEventListener('click', drawNudge);
+
+    function updateChipStates() {
+      chips.forEach(chip => {
+        const isSelected = selectedTypes.includes(chip.dataset.type);
+        chip.setAttribute('aria-pressed', isSelected);
+        chip.disabled = !isSelected && selectedTypes.length >= 2;
+      });
+    }
+
+    chips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const type = chip.dataset.type;
+        if (selectedTypes.includes(type)) {
+          selectedTypes = selectedTypes.filter(t => t !== type);
+        } else if (selectedTypes.length < 2) {
+          selectedTypes.push(type);
+        }
+        updateChipStates();
+        resetNudges();
+      });
+    });
+
+    updateChipStates();
+
+    // Makes a textarea behave like a single growing line: it expands with
+    // its content instead of scrolling sideways, but Enter is blocked so it
+    // still holds one logical line, not a paragraph.
+    function setupGrowField(el) {
+      el.style.overflow = 'hidden'; // no scrollbar; the field grows instead
+      const resize = () => {
+        el.style.height = 'auto';
+        if (!el.offsetParent) return; // hidden fields can't be measured
+        // scrollHeight includes padding but not borders, so adjust for
+        // whichever box-sizing the page's stylesheet uses.
+        const cs = getComputedStyle(el);
+        let h = el.scrollHeight;
+        if (cs.boxSizing === 'border-box') {
+          h += el.offsetHeight - el.clientHeight;
+        } else {
+          h -= parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+        }
+        el.style.height = h + 'px';
+      };
+      el.addEventListener('input', () => {
+        // Enter is blocked below, but pasted text can still carry line breaks.
+        if (/[\r\n]/.test(el.value)) {
+          el.value = el.value.replace(/\s*[\r\n]+\s*/g, ' ');
+        }
+        resize();
+      });
+      window.addEventListener('resize', resize);
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter') e.preventDefault();
+      });
+      resize();
+    }
+
+    [nameInput, coreIdeaInput, tensionInput, focusInput, iterationNoteInput].forEach(setupGrowField);
+
+    // Generic repeatable-list helper: wires up an "add" button and a star
+    // toggle per row for flagging priority items (any number can be
+    // flagged, or none — see listOrFallback). Each row gets a plain
+    // sequential number next to its field. Returns a function that reads
+    // back { value, flagged } for each filled-in row.
+    function setupList(containerId, addBtnId, label, placeholder, max = 5) {
+      const container = document.getElementById(containerId);
+      const addBtn = document.getElementById(addBtnId);
+
+      const counter = document.createElement('span');
+      counter.className = 'left-count';
+      counter.setAttribute('role', 'status');
+      addBtn.after(counter);
+
+      function updateAddButtonState() {
+        const left = max - container.children.length;
+        addBtn.disabled = left <= 0;
+        counter.textContent = `${left} left`;
+      }
+
+      function renumberRows() {
+        Array.from(container.querySelectorAll('.list-row')).forEach((row, i) => {
+          const n = i + 1;
+          row.querySelector('.row-number').textContent = String(n);
+          row.querySelector('.list-input').setAttribute('aria-label', `${label} ${n}`);
+          row.querySelector('.priority-toggle').setAttribute('aria-label', `Flag ${label} ${n} as top priority`);
+          row.querySelector('.remove-item')?.setAttribute('aria-label', `Remove ${label} ${n}`);
+        });
+      }
+
+      function createRow() {
+        if (container.children.length >= max) return;
+
+        const isFirstRow = container.children.length === 0;
+
+        const row = document.createElement('div');
+        row.className = 'list-row';
+
+        const number = document.createElement('span');
+        number.className = 'row-number';
+
+        const input = document.createElement('textarea');
+        input.rows = 1;
+        input.className = 'grow-field list-input';
+        input.placeholder = placeholder;
+        setupGrowField(input);
+
+        const priorityBtn = document.createElement('button');
+        priorityBtn.type = 'button';
+        priorityBtn.className = 'priority-toggle';
+        priorityBtn.setAttribute('aria-pressed', 'false');
+        priorityBtn.textContent = '\u2605';
+        priorityBtn.addEventListener('click', () => {
+          const pressed = priorityBtn.getAttribute('aria-pressed') === 'true';
+          priorityBtn.setAttribute('aria-pressed', String(!pressed));
+        });
+
+        row.appendChild(number);
+        row.appendChild(input);
+        row.appendChild(priorityBtn);
+
+        // The first row always stays — it's the one guaranteed slot for
+        // this list. Only rows added beyond it can be removed.
+        if (!isFirstRow) {
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'remove-item';
+          removeBtn.textContent = '\u00d7';
+          removeBtn.addEventListener('click', () => {
+            row.remove();
+            renumberRows();
+            updateAddButtonState();
+          });
+          row.appendChild(removeBtn);
+        }
+
+        container.appendChild(row);
+        renumberRows();
+        updateAddButtonState();
+      }
+
+      addBtn.addEventListener('click', createRow);
+      createRow();
+
+      const readRows = () => Array.from(container.querySelectorAll('.list-row'))
+        .map(row => ({
+          value: row.querySelector('.list-input').value.trim(),
+          flagged: row.querySelector('.priority-toggle').getAttribute('aria-pressed') === 'true'
+        }));
+
+      function restore(items) {
+        items.slice(0, max).forEach((item, i) => {
+          if (i >= container.children.length) createRow();
+          const row = container.children[i];
+          const input = row.querySelector('.list-input');
+          input.value = item.value;
+          input.dispatchEvent(new Event('input'));
+          row.querySelector('.priority-toggle').setAttribute('aria-pressed', String(item.flagged));
+        });
+      }
+
+      // Back to a single empty row.
+      function reset() {
+        Array.from(container.children).slice(1).forEach(row => row.remove());
+        const row = container.firstElementChild;
+        const input = row.querySelector('.list-input');
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+        row.querySelector('.priority-toggle').setAttribute('aria-pressed', 'false');
+        updateAddButtonState();
+      }
+
+      return { readRows, restore, reset, filled: () => readRows().filter(item => item.value) };
+    }
+
+    const lists = {
+      goals: setupList('goals-list', 'add-goal', 'Goal', 'e.g. Ship a working prototype by Q2'),
+      have: setupList('have-list', 'add-have', 'Already have', 'e.g. A rough prototype I built last month'),
+      improvements: setupList('improvements-list', 'add-improvement', 'Area to improve', 'e.g. Onboarding flow feels clunky'),
+      resources: setupList('resources-list', 'add-resource', 'Resource', 'e.g. Budget for a designer'),
+      unknowns: setupList('unknowns-list', 'add-unknown', 'Known unknown', 'e.g. Will people actually pay for this?'),
+      nice: setupList('nice-list', 'add-nice', 'Nice-to-have', 'e.g. Dark mode'),
+      outcomes: setupList('outcomes-list', 'add-outcome', 'Outcome', 'e.g. Team spends less time on manual reports'),
+      outputs: setupList('outputs-list', 'add-output', 'Output', 'e.g. A working dashboard prototype')
+    };
+
+    function toBullets(items) {
+      return items.map(i => i.flagged ? `- **${i.value}**` : `- ${i.value}`).join('\n');
+    }
+
+    // Builds a "## heading" with one "### part" per filled list, or nothing.
+    function groupSection(heading, parts) {
+      const filled = parts.filter(([, items]) => items.length)
+        .map(([title, items]) => `### ${title}\n\n${toBullets(items)}`);
+      return filled.length ? `## ${heading}\n\n${filled.join('\n\n')}` : '';
+    }
+
+    // Empty fields are left out of the brief; one note says they are still open.
+    function buildMarkdown() {
+      const name = nameInput.value.trim();
+      const purpose = purposeInput.value.trim();
+      const coreIdea = coreIdeaInput.value.trim();
+      const tension = tensionInput.value.trim();
+      const focus = focusInput.value.trim();
+      const items = Object.fromEntries(
+        Object.entries(lists).map(([key, list]) => [key, list.filled()])
+      );
+
+      // Pull labels straight from the chip buttons so there's one source of
+      // truth for type names, rather than a second hardcoded copy here.
+      const typeLabels = selectedTypes.map(
+        t => chips.find(c => c.dataset.type === t).textContent
+      );
+      const typeLine = typeLabels.length ? `**Type:** ${typeLabels.join(', ')}` : '';
+
+      const preambleTool = `> Made with Briefly, a tool for shaping project ideas. Help in whatever way moves this forward: ask questions, share what you know or suggest a first attempt. If there's a "Help needed" line, start there.`;
+
+      const hasGaps = !coreIdea || Object.values(items).some(list => !list.length);
+      const hasBold = Object.values(items).some(list => list.some(i => i.flagged));
+      const conventions = [
+        hasGaps && 'Anything not covered here is still open, so feel free to ask me about it.',
+        hasBold && 'Within a list, **bold** items matter most and the rest are unranked.'
+      ].filter(Boolean).join(' ');
+      const preambleConventions = conventions && `> ${conventions}`;
+
+      const preambleFeedback = `> If your input changes the project's direction, please say so, so I can update the brief and keep its history accurate.`;
+
+      // This iteration's entry is computed fresh from the note field every
+      // time — clicking Generate repeatedly in one sitting just recomputes
+      // it, it never gets appended more than once per sitting.
+      const currentNote = iterationNoteInput.value.trim() || 'No note added for this iteration.';
+      const logEntries = [...parseEvolutionLog(importSource.value), currentNote]
+        .map((msg, i) => `- Iteration ${i + 1} \u2014 ${msg}`)
+        .join('\n');
+      const evolutionSection = `## Evolution Log\n\n_This project's direction over time, oldest first. Later entries are the most current thinking — earlier ones show what changed and why._\n\n${logEntries}`;
+
+      const sections = [
+        `# ${name}`,
+        preambleTool,
+        preambleConventions,
+        preambleFeedback,
+        coreIdea && `**Core idea:** ${coreIdea}`,
+        tension && `**Tension:** ${tension}`,
+        focus && `**Help needed right now:** ${focus}`,
+        typeLine,
+        `## Purpose\n\n${purpose}`,
+        items.goals.length && `## Goals\n\n${toBullets(items.goals)}`,
+        groupSection('Roadmap', [
+          ['Already have', items.have],
+          ['Areas to improve or explore', items.improvements],
+          ['Resources needed', items.resources],
+          ['Known unknowns', items.unknowns],
+          ['Nice-to-haves', items.nice]
+        ]),
+        groupSection('Outcomes & Outputs', [
+          ['Potential outcomes', items.outcomes],
+          ['Desired outputs', items.outputs]
+        ]),
+        evolutionSection
+      ];
+
+      // filter(Boolean) drops whatever was left empty.
+      return sections.filter(Boolean).join('\n\n') + '\n';
+    }
+
+    // Copy and Download both call this rather than trusting whatever's
+    // already sitting in the preview — otherwise editing a field after
+    // clicking Generate, then going straight to Copy or Download, would
+    // silently ship stale content (e.g. an old project name).
+    function refreshMarkdown() {
+      const text = buildMarkdown();
+      markdownEl.textContent = text;
+      output.hidden = false;
+      return text;
+    }
+
+    // `required` accepts a field holding only spaces, so reject that too.
+    function isComplete() {
+      [nameInput, purposeInput].forEach(el => {
+        el.setCustomValidity(el.value.trim() ? '' : 'Please fill in this field.');
+      });
+      return form.reportValidity();
+    }
+
+    [nameInput, purposeInput].forEach(el => {
+      el.addEventListener('input', () => el.setCustomValidity(''));
+    });
+
+    form.addEventListener('submit', e => e.preventDefault());
+
+    // The brief appears right after whichever Generate button was used.
+    function generateAfter(anchor) {
+      if (!isComplete()) return;
+      anchor.after(output);
+      refreshMarkdown();
+      status.textContent = '';
+      output.scrollIntoView({ block: 'nearest' });
+    }
+
+    document.getElementById('generate-quick').addEventListener('click', () => {
+      generateAfter(document.getElementById('quick'));
+    });
+    // The bottom one puts it after the form, its original place.
+    document.getElementById('generate').addEventListener('click', () => generateAfter(form));
+
+    document.getElementById('copy').addEventListener('click', async () => {
+      if (!isComplete()) return;
+      const text = refreshMarkdown();
+      try {
+        if (!navigator.clipboard || !window.isSecureContext) {
+          throw new Error('Clipboard API unavailable outside a secure context');
+        }
+        await navigator.clipboard.writeText(text);
+        status.textContent = 'Copied.';
+      } catch {
+        // Fallback for contexts where the Clipboard API doesn't work at all
+        // (e.g. the file opened directly as file://, rather than served
+        // over HTTPS) — a hidden textarea + the legacy copy command still
+        // works in almost every browser.
+        try {
+          const temp = document.createElement('textarea');
+          temp.value = text;
+          temp.style.position = 'fixed';
+          temp.style.opacity = '0';
+          document.body.appendChild(temp);
+          temp.focus();
+          temp.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(temp);
+          status.textContent = ok ? 'Copied.' : 'Could not copy — select the text manually.';
+        } catch {
+          status.textContent = 'Could not copy — select the text manually.';
+        }
+      }
+    });
+
+    document.getElementById('download').addEventListener('click', () => {
+      if (!isComplete()) return;
+      try {
+        const text = refreshMarkdown();
+        const name = nameInput.value.trim().toLowerCase().replace(/[\s\\/:*?"<>|]+/g, '-');
+        const blob = new Blob([text], { type: 'text/markdown' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${name}.md`;
+        // target + rel are a safety net: if a browser doesn't honor the
+        // download attribute, this opens the file in a new tab instead of
+        // navigating the current one away — which is what would otherwise
+        // wipe out everything typed into the form.
+        a.target = '_blank';
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        status.textContent = 'Downloaded.';
+      } catch (err) {
+        status.textContent = 'Download didn\u2019t work here — use Copy instead and paste it into a text file.';
+      }
+    });
+
+    // ---------- Draft autosave ----------
+    const savedFields = [nameInput, purposeInput, coreIdeaInput, tensionInput,
+      focusInput, iterationNoteInput, importSource];
+
+    // Only touch the text when it changes, so screen readers aren't spammed.
+    function showSaved(text) {
+      if (saveStatus.textContent !== text) saveStatus.textContent = text;
+      saveStatus.classList.toggle('saved', text.startsWith('Saved'));
+    }
+
+    const blocks = Array.from(document.querySelectorAll('.block'));
+    blocks.forEach(block => block.addEventListener('toggle', () => {
+      window.dispatchEvent(new Event('resize')); // re-measures the growing fields
+    }));
+
+    function saveDraft() {
+      const draft = {
+        types: selectedTypes,
+        fields: Object.fromEntries(savedFields.map(el => [el.id, el.value])),
+        lists: Object.fromEntries(Object.entries(lists).map(([key, list]) => [key, list.readRows()]))
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+        showSaved('Saved ✓');
+      } catch {
+        showSaved('Not saved');
+        // Storage can be blocked or full; the form still works without it.
+      }
+    }
+
+    function restoreDraft() {
+      try {
+        const draft = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (!draft) return;
+        selectedTypes = draft.types.filter(t => Object.hasOwn(nudgeSets, t)).slice(0, 2);
+        savedFields.forEach(el => {
+          el.value = draft.fields[el.id] || '';
+          el.dispatchEvent(new Event('input'));
+        });
+        Object.entries(lists).forEach(([key, list]) => list.restore(draft.lists[key] || []));
+        document.getElementById('import-panel').open = Boolean(importSource.value);
+        updateChipStates();
+        blocks.forEach(block => {
+          block.open = Array.from(block.querySelectorAll('textarea')).some(el => el.value)
+            || Boolean(block.querySelector('.chip[aria-pressed="true"]'));
+        });
+        resetNudges();
+        showSaved('Saved ✓');
+      } catch {
+        // A damaged or unreadable draft is ignored.
+      }
+    }
+
+    restoreDraft();
+
+    // These bubble up after each field's or button's own handler has run.
+    form.addEventListener('input', saveDraft);
+    form.addEventListener('click', e => {
+      if (e.target.closest('button') && e.target.id !== 'clear') saveDraft();
+    });
+
+    const clearBtn = document.getElementById('clear');
+    let clearTimer;
+
+    function disarmClear() {
+      clearTimeout(clearTimer);
+      clearTimer = undefined;
+      clearBtn.textContent = 'Clear form';
+    }
+
+    function clearForm() {
+      form.reset();
+      savedFields.forEach(el => el.dispatchEvent(new Event('input')));
+      Object.values(lists).forEach(list => list.reset());
+      selectedTypes = [];
+      updateChipStates();
+      deck = [];
+      drawn = '';
+      nudge.open = false;
+      blocks.forEach(block => { block.open = false; });
+      nudgeText.textContent = '';
+      document.getElementById('import-panel').open = false;
+      output.hidden = true;
+      markdownEl.textContent = '';
+      status.textContent = '';
+      // Last, because the input events above save a draft.
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {}
+      saveStatus.textContent = '';
+      window.scrollTo(0, 0);
+    }
+
+    // Clearing takes a second click, so one slip can't wipe the form.
+    clearBtn.addEventListener('click', e => {
+      if (e.detail > 1) return; // ignore an accidental double-click
+      if (clearTimer) {
+        disarmClear();
+        clearForm();
+      } else {
+        clearBtn.textContent = 'Click again to clear';
+        clearTimer = setTimeout(disarmClear, 4000);
+      }
+    });
+  </script>
+</body>
+</html>
